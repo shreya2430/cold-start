@@ -1,0 +1,29 @@
+{
+ "id": "./",
+ "name": "Cold start",
+ "short_name": "Cold start",
+ "description": "A few minutes a day to get back into interview prep.",
+ "start_url": "./#today",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#85c7de",
+ "theme_color": "#85c7de",
+ "icons": [
+  {
+   "src": "icons/192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/mask.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
