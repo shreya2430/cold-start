@@ -90,36 +90,44 @@ const plan = (t, m) => m == 10 ? [['quiz', 3, 'Warm up'], ['do', 5, 'Explain it'
 const legend = `<div class="key">${LEVEL.map((l, i) => `<span><i class="h${i}"></i>${l}</span>`).join('')}</div>`;
 // ---------- Back after a break: a short check, then one task per subject ----------
 const BACKQ = 6, LENS = [[15, '15 min'], [30, '30 min'], [60, '60 min']];
-const newCheck = () => { // two questions per subject: what you once knew comes first, because that is what fades
-  const per = Object.keys(TRACKS).map(k => shuffle(TOPICS.filter(t => t.track === k && (t.tier === 1 || known(t.id)))).sort((x, y) => known(y.id) - known(x.id) || (known(x.id) ? heat(x.id) - heat(y.id) : 0)).slice(0, 2));
+// week: carry on, mediums allowed. month: easy problems, one hint open. long and new: only the basics, with the note open.
+const GAPS = [['week', 'About a week', 'Pick up near where you stopped'], ['month', 'About a month', 'Start with easier ones'], ['long', 'Longer than that', 'Start with the basics, notes open'], ['new', 'I’m new to this', 'Start with the basics, notes open']];
+const soft = g => g === 'long' || g === 'new';
+const guessGap = () => { const d = away(); return !lastTime() ? 'new' : d >= 75 ? 'long' : d >= 18 ? 'month' : 'week'; };
+const basics = k => TOPICS.filter(t => t.track === k && t.tier === 1).slice(0, 5);
+const newCheck = gap => { // two questions per subject: what you once knew comes first, because that is what fades
+  const per = Object.keys(TRACKS).map(k => shuffle(soft(gap) ? basics(k) : TOPICS.filter(t => t.track === k && (t.tier === 1 || known(t.id)))).sort((x, y) => known(y.id) - known(x.id) || (known(x.id) ? heat(x.id) - heat(y.id) : 0)).slice(0, 2));
   return [0, 1].flatMap(n => per.map(p => ({ id: p[n].id, i: Math.random() * p[n].q.length | 0, o: shuffle([2, 3, 4]) })));
 };
 const points = z => z.pick === 2 ? z.sure ? 3 : 2 : z.pick && !z.sure ? 1 : 0; // sure and wrong is the gap that hurts most
 const FEEL = n => n >= 6 ? 'Warm' : n >= 4 ? 'Cool' : n >= 2 ? 'Cold' : 'Frozen';
 function makePlan(b) {
   b.tasks = Object.keys(TRACKS).map(k => {
-    const zs = b.qs.filter(z => T[z.id].track === k && z.pick != null), sum = zs.reduce((n, z) => n + points(z), 0), low = [...zs].sort((x, y) => points(x) - points(y))[0];
-    const t = low && points(low) < 3 ? T[low.id] : rank(k, zs.map(z => z.id))[0], p = t.probs && (t.probs.find(x => !S.topics[t.id]?.done?.includes(x[1])) || t.probs[0]);
-    const why = !low ? reason(t) : points(low) === 3 ? 'You got both right, so here is something new to add.' : low.pick !== 2 ? low.sure ? 'You felt sure, but it was wrong. Fix this one first.' : known(low.id) ? 'You knew this once. It has gone cold.' : 'You missed this one, so it is worth learning next.' : 'Right, but you guessed. Make it solid.';
-    return { k, id: t.id, slug: p?.[1], sum: low ? sum : null, why, ord: low ? sum : heat(t.id) };
+    const zs = b.qs.filter(z => T[z.id].track === k && z.pick != null), sum = zs.reduce((n, z) => n + points(z), 0), low = [...zs].sort((x, y) => points(x) - points(y))[0], np = !low && k === 'code' && problem(), ready = rank(k, zs.map(z => z.id)), today1 = np && !S.lc.done && (b.gap === 'week' || np[1][2] === 'E') ? np : null;
+    const t = low && points(low) < 3 ? T[low.id] : today1 ? today1[0] : soft(b.gap) && ready.find(x => basics(k).includes(x)) || ready[0];
+    const left = (t.probs || []).filter(x => !S.topics[t.id]?.done?.includes(x[1])), lv = b.gap === 'week' && (low ? sum >= 3 : t.probs && solvedIn(t)) ? 'M' : 'E', p = today1 ? today1[1] : t.probs && (left.find(x => x[2] === lv) || left[0] || t.probs[0]);
+    const why = !low ? today1 ? 'It is today’s problem, so it counts for both.' : reason(t) : points(low) === 3 ? 'You got both right, so here is something new to add.' : low.pick !== 2 ? low.sure ? 'You felt sure, but it was wrong. Fix this one first.' : known(low.id) ? 'You knew this once. It has gone cold.' : 'You missed this one, so it is worth learning next.' : 'Right, but you guessed. Make it solid.';
+    return { k, id: t.id, slug: p?.[1], sum: low ? sum : null, why, ord: low ? sum : heat(t.id) + .2 * S.sessions.filter(s => Date.now() - s.t < 7 * DAY && T[s.topic]?.track === k).length }; // without a check, take turns between subjects
   }).sort((x, y) => x.ord - y.ord);
 }
 const share = m => m === 15 ? [15] : m === 30 ? [14, 8, 8] : [24, 18, 18];
 const todo = b => b.tasks.slice(0, share(b.min).length);
 const doing = (x, m) => { const t = T[x.id]; return t.track === 'code' && m > 10 ? `Solve ${t.probs.find(p => p[1] === x.slug)[0]}` : t.id === 'nums' ? 'Recall the key numbers' : `Explain ${t.name}`; };
-const doingHow = (x, m) => T[x.id].track !== 'code' ? `From memory, then compare with the short note.${VIDEO[x.id] || TAKES[x.id] ? ' There is a video if you get stuck.' : ''}` : m > 10 ? `${T[x.id].name}. Hints are there if you need them.` : 'When to use it and how it works, from memory. No code.';
+const doingHow = (x, m) => { const g = S.back?.gap; return T[x.id].track === 'code' && m > 10 ? `${T[x.id].name}. ${soft(g) ? 'Two hints are already open.' : g === 'month' ? 'One hint is already open.' : 'Hints are there if you need them.'}` : soft(g) ? 'Read the short note first, then say it in your own words.' : T[x.id].track === 'code' ? 'When to use it and how it works, from memory. No code.' : `From memory, then compare with the short note.${VIDEO[x.id] || TAKES[x.id] ? ' There is a video if you get stuck.' : ''}`; };
+const quickPlan = () => { const b = { t: Date.now(), min: 15, i: 0, qs: [], gap: guessGap() }; makePlan(b); return b; };
 function back() {
   const b = S.back, g = away();
   document.body.dataset.heat = 0;
   if (!b) {
     const n = S.next && T[S.next.topic];
-    main.innerHTML = `<section class="stage" style="min-height:70vh"><div class="in work"><h1 tabindex="-1">Been away? Start here.</h1><p class="lead">${g >= 4 ? `It has been ${g} days, and that is fine. ` : ''}Six quick questions show what is still warm. Then you get one thing to do in each subject.</p>
-      <div class="row"><button class="go" data-a="check">Start, about 1 minute</button><button class="txt" data-a="nocheck">Skip the questions</button></div>
+    main.innerHTML = `<section class="stage" style="min-height:70vh"><div class="in work"><h1 tabindex="-1">How long have you been away?</h1><p class="lead">${g >= 4 ? `It has been ${g} days here. ` : ''}This sets how gently you start. Then six quick questions find what to do first.</p>
+      <div class="opts gp">${GAPS.map(([k, t, s]) => `<button data-a="check" data-v="${k}"><b>${t}</b><small>${s}</small></button>`).join('')}</div>
+      <div class="row"><button class="txt" data-a="quick">Skip this, just start 15 minutes</button></div>
       ${n ? `<p>Last time you planned <b>${n.name}</b>.${S.next.note ? ` Your note: “${esc(S.next.note)}”` : ''} <button class="txt" data-a="study" data-v="${n.id}">Study that</button></p>` : ''}</div></section>`;
     return;
   }
   if (!b.tasks) { const z = b.qs[b.i], q = T[z.id].q[z.i];
-    main.innerHTML = `<section class="stage" style="min-height:78vh"><div class="in work"><div class="bar"><span>${b.i + 1} of ${BACKQ}, ${TRACKS[T[z.id].track]}</span><button class="txt" data-a="nocheck">Skip the rest</button></div><ol class="steps" aria-hidden="true">${b.qs.map((_, i) => `<li style="--m:1" class="${i <= b.i ? 'on' : ''}"></li>`).join('')}</ol>
+    main.innerHTML = `<section class="stage" style="min-height:78vh"><div class="in work"><div class="bar"><span>${b.i + 1} of ${b.qs.length}, ${TRACKS[T[z.id].track]}</span><button class="txt" data-a="nocheck">Skip the rest</button></div><ol class="steps" aria-hidden="true">${b.qs.map((_, i) => `<li style="--m:1" class="${i <= b.i ? 'on' : ''}"></li>`).join('')}</ol>
       <h1 tabindex="-1" style="font-size:clamp(25px,3.6vw,34px)">${q[0]}</h1><div class="opts">${z.o.map(k => `<button data-a="cpick" data-v="${k}" aria-pressed="${z.pick === k}">${q[k]}</button>`).join('')}</div>
       <div class="row" id="sure">${z.pick ? '<button class="go" data-a="csure" data-v="1">I’m sure</button><button class="sec" data-a="csure" data-v="0">I guessed</button>' : '<button class="sec" data-a="cnone">I don’t know</button>'}</div></div></section>`;
     return;
@@ -132,12 +140,15 @@ function back() {
       <div class="row"><button class="go" data-a="${S.cur?.back === nx ? 'goto' : 'btask'}" data-v="${S.cur?.back === nx ? 'focus' : nx}">${S.cur?.back === nx ? 'Continue' : `Start, ${ms[nx]} min`}</button></div>`}
       <ol class="bt">${b.tasks.map((x, i) => `<li class="${x.done ? 'dn' : i === nx ? 'nw' : ''}"><i aria-hidden="true">${x.done ? '✓' : i + 1}</i><div><small>${TRACKS[x.k]}${x.sum == null ? '' : ': ' + FEEL(x.sum).toLowerCase()}</small><b>${doing(x, ms[i] || 15)}</b><p>${doingHow(x, ms[i] || 15)}</p></div><span>${x.done ? 'Done' : i < ts.length ? ms[i] + ' min' : 'Another day'}</span></li>`).join('')}</ol></div></section>
     <section class="in plain work">${asked ? `<details class="pat"><summary><b>Your answers</b><span>${got} of ${asked} right</span><p>See what you missed and why.</p></summary><div class="in2">${b.qs.filter(z => z.pick != null).map(z => { const q = T[z.id].q[z.i]; return `<p><b>${q[0]}</b><br>${z.pick === 2 ? 'Right' : z.pick ? `You said: ${q[z.pick]}. Better: ${q[2]}` : `Answer: ${q[2]}`}. ${q[1]}</p>`; }).join('')}</div></details>` : ''}
-      <div class="row"><button class="txt" data-a="check">${asked ? 'Take the check again' : 'Take the 1-minute check'}</button><button class="txt" data-a="bstop">Clear this plan</button></div></section>`;
+      <div class="row"><button class="txt" data-a="again">${asked ? 'Take the check again' : 'Take the 1-minute check'}</button><button class="txt" data-a="bstop">Clear this plan</button></div></section>`;
 }
 const focus = () => S.cur ? session() : back(); // the clock and the work happen here
-const backLink = () => { const b = S.back, g = away(), left = b?.tasks ? todo(b).filter(x => !x.done).length : 0; if (b?.tasks && !left) return g >= 4 ? hello(g) : '';
-  return b ? `<a class="ba on" href="#back"><b>${b.tasks ? 'Continue your plan' : 'Finish your check'}</b><span>${b.tasks ? `${left} ${left > 1 ? 'things' : 'thing'} left` : `Question ${b.i + 1} of ${BACKQ}`}</span></a>` : g >= 4 ? hello(g) : '<a class="ba" href="#back"><b>Been away? Start here</b><span>Get a plan in one minute</span></a>'; };
-const hello = g => `<a class="ba on" href="#back"><b>Welcome back. Start here</b><span>${g} days off is fine. Get a plan in one minute</span></a>`;
+function goBar() { // the one obvious next step, with two quiet ways around it
+  const b = S.back, g = away(), left = b?.tasks ? todo(b).filter(x => !x.done) : [], done = b?.tasks && !left.length;
+  const [act1, label, sub] = S.cur ? ['resume', 'Continue my session', T[S.cur.topic].name] : b && !b.tasks ? ['resume', 'Finish my check', `Question ${b.i + 1} of ${b.qs.length}`] : left.length ? ['resume', 'Continue my session', doing(left[0], share(b.min)[b.tasks.indexOf(left[0])])]
+    : ['quick', done ? 'Do another 15 minutes' : 'Start my 15-minute session', doing(quickPlan().tasks[0], 15)];
+  return `<div class="gb"><button class="${done ? 'sec' : 'go'}" data-a="${act1}"><b>${label}</b><span>${sub}</span></button><div class="row">${problem() && !S.lc?.done ? '<button class="txt" data-a="jump" data-v="tp">Straight to a problem</button>' : ''}<a class="txt" href="#back">${g >= 4 && !b ? `Away ${g} days? Set how gently to start` : 'Been away a while?'}</a></div></div>`;
+}
 
 // ---------- A session ----------
 function quizFor(t, n) {
@@ -167,7 +178,7 @@ function session() {
     const z = c.quiz[c.qi], q = T[z.id].q[z.i], done = z.pick != null;
     h = `<h1 tabindex="-1" style="font-size:clamp(27px,4vw,38px)">${q[0]}</h1>
       <div class="opts">${z.o.map(k => `<button data-a="ans" data-v="${k}" ${done ? 'disabled' : ''} class="${done ? k === 2 ? 'yes' : k === z.pick ? 'no' : '' : ''}">${q[k]}</button>`).join('')}</div>
-      ${done ? `<p role="status"><b>${z.pick === 2 ? 'Yes.' : 'Not quite.'}</b> ${q[1]}</p><button class="go" style="justify-self:start" data-a="nextq">${c.qi + 1 < c.quiz.length ? 'Next question' : 'On to ' + t.name}</button>` : `<p>Question ${c.qi + 1} of ${c.quiz.length}. A guess is fine.</p>`}`;
+      ${done ? `<p role="status"><b>${z.pick === 2 ? 'Yes.' : 'Not quite.'}</b> ${q[1]}</p><button class="go" style="justify-self:start" data-a="nextq">${c.qi + 1 < c.quiz.length ? 'Next question' : 'On to ' + t.name}</button>` : `<p>Question ${c.qi + 1} of ${c.quiz.length}. A guess is fine.</p><div class="row"><button class="txt" data-a="nowarm">Skip the warm-up</button></div>`}`;
   } else if (kind === 'do' && t.track === 'code' && c.min > 10) {
     const p = t.probs.find(x => x[1] === c.prob), hs = [['Use it when', t.when], ['Main move', t.move], ['Watch out', t.trap]];
     h = `<h1 tabindex="-1">${p[0]}</h1><p>Say your plan out loud before you type any code.</p>
@@ -176,9 +187,9 @@ function session() {
       <div class="row">${c.hints < 3 ? `<button class="sec" data-a="hint">${c.hints ? 'Another hint' : 'Give me a hint'}</button>` : ''}<button class="txt" data-a="swap">Different problem</button></div></div>
       <h3>How did it go?</h3>${rate('Solved it alone', 'Needed help', 'Got stuck')}`;
   } else if (kind === 'do') {
-    h = `<h1 tabindex="-1">Explain ${t.name}.</h1><p>When would you use it, how does it work, and what goes wrong? Three sentences, from memory.</p>
-      <div class="card"><label for="exp"><b>Your answer</b></label><textarea id="exp" data-bind="text">${esc(c.text)}</textarea>
-      ${c.shown ? facts(t) + links(t) : ''}<div id="fb" role="status"></div>
+    h = `<h1 tabindex="-1">Explain ${t.name}.</h1><p>${c.open ? 'Read the note, then say it in your own words. Three sentences are enough.' : 'When would you use it, how does it work, and what goes wrong? Three sentences, from memory.'}</p>
+      <div class="card">${c.open ? facts(t) + links(t) : ''}<label for="exp"><b>Your answer</b></label><textarea id="exp" data-bind="text">${esc(c.text)}</textarea>
+      ${c.shown && !c.open ? facts(t) + links(t) : ''}<div id="fb" role="status"></div>
       <div class="row">${c.shown ? '' : '<button class="sec" data-a="show">Compare with the short version</button>'}${ask ? '<button class="sec" data-a="grade">Ask Claude to check it</button>' : ''}</div></div>
       ${c.shown ? '<h3>How close were you?</h3>' + rate('Had it all', 'Had most of it', 'Not yet') : ''}`;
   } else if (kind === 'scene') {
@@ -187,7 +198,7 @@ function session() {
     G ||= newGame(s.id); return drawGame();
   } else {
     const nx = T[c.nx], a = level(t.id);
-    h = `<h1 tabindex="-1">${t.name} is ${LEVEL[a].toLowerCase()}${a > c.before ? ' again' : ''}.</h1><p>${c.hits} of ${c.quiz.length} warm-up questions right. Set up your next start, so you never have to decide cold.</p>
+    h = `<h1 tabindex="-1">${t.name} is ${LEVEL[a].toLowerCase()}${a > c.before ? ' again' : ''}.</h1><p>${c.quiz[0]?.pick != null ? `${c.hits} of ${c.quiz.filter(z => z.pick != null).length} warm-up questions right. ` : ''}Set up your next start, so you never have to decide cold.</p>
       <div class="card"><div><h3>Next time: ${nx.name}</h3><p>${reason(nx)}</p><button class="txt" data-a="renext">Choose another</button></div>
       <div class="row" role="group" aria-label="When">${chips('when', [[1, 'Tomorrow'], [2, 'In 2 days'], [7, 'Next week']], c.wh).replaceAll('class="chip"', 'class="chip w"')}</div>
       <div><label for="note"><b>A note to yourself</b></label><input id="note" data-bind="note" maxlength="140" value="${esc(c.note || '')}" placeholder="Where you stopped, or what felt hard"></div></div>
@@ -571,7 +582,7 @@ function today() {
   const f = seen == null ? 0 : Math.min(a.n, Math.max(0, S.dots - seen));
   const cal = [...Array(35)].map((_, i) => { const x = addDays(monday(), i - 28), c = S.days[dayKey(x)] || 0; return `<span class="${x > new Date() ? 'f' : c >= 20 ? 'd3' : c >= 10 ? 'd2' : c ? 'd1' : ''} ${dayKey(x) === k ? 't' : ''}" title="${x.toLocaleDateString('en', { day: 'numeric', month: 'short' })}: ${c} dots"><i></i></span>`; }).join('');
   const w = weekDays(), must = (tr, x) => TOPICS.filter(t => t.track === tr && t.tier === 1).map(t => `<button class="h${level(t.id)}" data-a="open" data-v="${t.id}">${t.name}${x(t)}</button>`).join('');
-  main.innerHTML = `<section class="stage snow">${PEAKS}<canvas id="fl" aria-hidden="true"></canvas><button class="sky" data-a="sky">${skyWord()}</button><div class="in play3">${backLink()}<div class="ws">${wordSide()}<p id="say" role="status">${say}</p></div><div id="word">${wordGame()}</div>
+  main.innerHTML = `<section class="stage snow">${PEAKS}<canvas id="fl" aria-hidden="true"></canvas><button class="sky" data-a="sky">${skyWord()}</button><div class="in play3">${goBar()}<div class="ws">${wordSide()}<p id="say" role="status">${say}</p></div><div id="word">${wordGame()}</div>
       <div class="side">${picture(a.art, a.n, f)}<p><b>Hidden picture</b><br>${a.n} of ${a.art.dots.length} dots found. Can you guess it yet? <button class="txt" data-a="intro">What’s this?</button></p><ul class="trio">${['Word', 'Problem', 'Note'].map((x, i) => `<li class="${d[i] ? 'on' : ''}"><i></i>${x}${d[i] ? '<span class="sr"> done</span>' : ''}</li>`).join('')}</ul><p>${d.every(Boolean) ? 'All three done. 5 bonus dots.' : 'Do all three for 5 bonus dots.'}</p></div></div></section>
     ${starts()}${recall()}<section class="in plain duo"><div><h2 id="tp" tabindex="-1">Today’s problem</h2>${np ? `<div class="row" role="group" aria-label="Difficulty">${chips('lvl', LV, lvl())}</div>
         <div class="tk"><h3>${np[1][0]}</h3><p>${np[1][3]}</p><p class="soft">${{ E: 'Easy', M: 'Medium', H: 'Hard' }[np[1][2]]}, ${PAY[np[1][2]]} dots</p>
@@ -975,15 +986,19 @@ function leetcode() {
 
 // ---------- Actions ----------
 const act = {
-  check: () => { if (S.cur?.back != null) S.cur = null; S.back = { t: Date.now(), min: S.back?.min || 15, i: 0, qs: newCheck() }; save(); route() === 'back' ? render(1) : location.hash = 'back'; },
+  check: v => { if (S.cur?.back != null) S.cur = null; S.back = { t: Date.now(), min: 15, i: 0, gap: v, qs: newCheck(v) }; save(); route() === 'back' ? render(1) : location.hash = 'back'; },
   cpick: v => { const b = S.back; b.qs[b.i].pick = +v; save(); render(); main.querySelector(`[data-a=cpick][data-v="${v}"]`)?.focus({ preventScroll: true }); $('#sure').scrollIntoView({ block: 'nearest' }); },
   csure: v => { const b = S.back, z = b.qs[b.i]; z.sure = !!+v; answered(z.id, z.pick === 2); act.cnext(); },
   cnone: () => { const b = S.back, z = b.qs[b.i]; z.pick = 0; z.sure = false; answered(z.id, false); act.cnext(); },
   cnext: () => { const b = S.back; if (++b.i >= b.qs.length) makePlan(b); save(); render(1); },
-  nocheck: () => { const b = S.back ||= { t: Date.now(), min: 15, i: 0, qs: newCheck() }; if (b.qs[b.i]) delete b.qs[b.i].pick; makePlan(b); save(); render(1); },
+  nocheck: () => { const b = S.back; if (b.qs[b.i]) delete b.qs[b.i].pick; makePlan(b); save(); render(1); },
   blen: v => { S.back.min = +v; save(); render(); main.querySelector(`[data-a=blen][data-v="${v}"]`)?.focus({ preventScroll: true }); },
-  btask: v => { const b = S.back, x = b.tasks[v], m = share(b.min)[v]; S.cur = { back: +v, topic: x.id, min: m, steps: [['do', m, `${+v + 1} of ${todo(b).length}, ${TRACKS[x.k]}`]], i: 0, at: Date.now(), quiz: [], qi: 0, hits: 0, prob: x.slug, hints: 0, text: '', shown: false, before: level(x.id), scene: null }; save(); location.hash = 'focus'; },
+  btask: v => { const b = S.back, x = b.tasks[v], m = share(b.min)[v]; S.cur = { back: +v, topic: x.id, min: m, steps: [['do', m, `${+v + 1} of ${todo(b).length}, ${TRACKS[x.k]}`]], i: 0, at: Date.now(), quiz: [], qi: 0, hits: 0, prob: x.slug, hints: soft(b.gap) ? 2 : b.gap === 'month' ? 1 : 0, text: '', open: soft(b.gap), shown: soft(b.gap), before: level(x.id), scene: null }; save(); route() === 'focus' ? render(1) : location.hash = 'focus'; },
   goback: () => { dlg.close(); location.hash = 'back'; },
+  again: () => act.bstop(),
+  quick: () => { S.back = quickPlan(); act.btask(0); },
+  resume: () => { location.hash = S.cur ? 'focus' : 'back'; },
+  nowarm: () => advance(),
   bstop: () => { if (S.cur?.back != null) S.cur = null; S.back = null; save(); render(1); },
   ...playActs, ...buildActs, ...phoneActs, open, close: () => dlg.close(), study: v => { dlg.close(); start(T[v]); },
   ans: v => { const c = S.cur, z = c.quiz[c.qi]; if (z.pick != null) return; z.pick = +v; const ok = z.pick === 2; c.hits += ok; answered(z.id, ok); save(); render(); $('[data-a=nextq]')?.focus(); },
