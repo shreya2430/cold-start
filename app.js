@@ -137,7 +137,7 @@ function back() {
   main.innerHTML = `<section class="stage"><div class="in work"><h1 tabindex="-1">${nx < 0 ? 'Done. You’re back.' : `${nx ? 'Next' : 'Start here'}: ${doing(ts[nx], ms[nx])}`}</h1>
       ${nx < 0 ? `<p class="lead">That was the hard part. Tomorrow, just play the word.</p><div class="row">${ts.length < 3 ? '<button class="go" data-a="blen" data-v="30">Keep going, add the other two</button>' : ''}<a class="${ts.length < 3 ? 'sec' : 'go'}" href="#today">Back to Today</a></div>`
         : `<p class="lead">${ts[nx].why}</p>${ts.some(x => x.done) ? '' : `<div class="row" role="group" aria-label="How long do you have?"><b>I have</b>${chips('blen', LENS, b.min)}</div>`}
-      <div class="row"><button class="go" data-a="${S.cur?.back === nx ? 'goto' : 'btask'}" data-v="${S.cur?.back === nx ? 'focus' : nx}">${S.cur?.back === nx ? 'Continue' : `Start, ${ms[nx]} min`}</button></div>`}
+      <div class="row"><button class="go" data-a="${S.cur?.back === nx ? 'goto' : 'btask'}" data-v="${S.cur?.back === nx ? 'focus' : nx}">${S.cur?.back === nx ? 'Continue' : `${ts.length < 2 ? 'Start' : nx ? 'Start next activity' : 'Start first activity'}, ${ms[nx]} min`}</button></div>`}
       <ol class="bt">${b.tasks.map((x, i) => `<li class="${x.done ? 'dn' : i === nx ? 'nw' : ''}"><i aria-hidden="true">${x.done ? '✓' : i + 1}</i><div><small>${TRACKS[x.k]}${x.sum == null ? '' : ': ' + FEEL(x.sum).toLowerCase()}</small><b>${doing(x, ms[i] || 15)}</b><p>${doingHow(x, ms[i] || 15)}</p></div><span>${x.done ? 'Done' : i < ts.length ? ms[i] + ' min' : 'Another day'}</span></li>`).join('')}</ol></div></section>
     <section class="in plain work">${asked ? `<details class="pat"><summary><b>Your answers</b><span>${got} of ${asked} right</span><p>See what you missed and why.</p></summary><div class="in2">${b.qs.filter(z => z.pick != null).map(z => { const q = T[z.id].q[z.i]; return `<p><b>${q[0]}</b><br>${z.pick === 2 ? 'Right' : z.pick ? `You said: ${q[z.pick]}. Better: ${q[2]}` : `Answer: ${q[2]}`}. ${q[1]}</p>`; }).join('')}</div></details>` : ''}
       <div class="row"><button class="txt" data-a="again">${asked ? 'Take the check again' : 'Take the 1-minute check'}</button><button class="txt" data-a="bstop">Clear this plan</button></div></section>`;
@@ -180,7 +180,7 @@ function session() {
       <div class="opts">${z.o.map(k => `<button data-a="ans" data-v="${k}" ${done ? 'disabled' : ''} class="${done ? k === 2 ? 'yes' : k === z.pick ? 'no' : '' : ''}">${q[k]}</button>`).join('')}</div>
       ${done ? `<p role="status"><b>${z.pick === 2 ? 'Yes.' : 'Not quite.'}</b> ${q[1]}</p><button class="go" style="justify-self:start" data-a="nextq">${c.qi + 1 < c.quiz.length ? 'Next question' : 'On to ' + t.name}</button>` : `<p>Question ${c.qi + 1} of ${c.quiz.length}. A guess is fine.</p><div class="row"><button class="txt" data-a="nowarm">Skip the warm-up</button></div>`}`;
   } else if (kind === 'do' && t.track === 'code' && c.min > 10) {
-    const p = t.probs.find(x => x[1] === c.prob), hs = [['Use it when', t.when], ['Main move', t.move], ['Watch out', t.trap]];
+    const p = t.probs.find(x => x[1] === c.prob), hs = [['Use it when', t.when], ['Main move', HINTS[p[1]][0]], ['Watch out', HINTS[p[1]][1]]];
     h = `<h1 tabindex="-1">${p[0]}</h1><p>Say your plan out loud before you type any code.</p>
       <div class="card"><a href="${lc(p[1])}" target="_blank" rel="noopener"><b>Open it on LeetCode</b></a>
       <dl class="facts">${hs.slice(0, c.hints).map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>
@@ -283,7 +283,7 @@ const round = () => S.mock?.v === 2 ? S.mock : null; // older rounds held typed 
 const theirs = m => m.kind === 'code' ? { id: 'code', open: COMMON[0], fu: COMMON.slice(1, 4), ck: CODE_CK } : INTERVIEW[m.ask];
 // Lines are numbered as on the recordings: 0 opens, 1 to 3 are follow-ups. 'end' is shared by every round.
 const lineOf = (m, n) => n === 'end' ? ['m-talk', 4, COMMON[4]] : m.kind === 'code' ? ['m-talk', n, COMMON[n]] : ['m-' + theirs(m).id, n, n ? theirs(m).fu[n - 1] : theirs(m).open];
-const patternSays = (m, id) => { const t = T[id], r = T[m.topic]; return id === m.topic ? [t.name, 2, t.move] : [t.name, 0, `The usual way in is ${r.name.toLowerCase()}. ${r.when}`]; };
+const patternSays = (m, id) => { const t = T[id], r = T[m.topic]; return id === m.topic ? [t.name, 2, HINTS[m.slug][0]] : [t.name, 0, `The usual way in is ${r.name.toLowerCase()}. ${r.when}`]; };
 const says = (m, i) => m.kind === 'code' && i === 1 ? m.alts.map(id => patternSays(m, id)) : SAY[theirs(m).id][i];
 const strong = m => m.picks.filter((p, i) => says(m, i)[p][1] === 2).length;
 const GRADE = ['Weak', 'Okay', 'Strong'];
@@ -586,8 +586,8 @@ function today() {
       <div class="side">${picture(a.art, a.n, f)}<p><b>Hidden picture</b><br>${a.n} of ${a.art.dots.length} dots found. Can you guess it yet? <button class="txt" data-a="intro">What’s this?</button></p><ul class="trio">${['Word', 'Problem', 'Note'].map((x, i) => `<li class="${d[i] ? 'on' : ''}"><i></i>${x}${d[i] ? '<span class="sr"> done</span>' : ''}</li>`).join('')}</ul><p>${d.every(Boolean) ? 'All three done. 5 bonus dots.' : 'Do all three for 5 bonus dots.'}</p></div></div></section>
     ${starts()}${recall()}<section class="in plain duo"><div><h2 id="tp" tabindex="-1">Today’s problem</h2>${np ? `<div class="row" role="group" aria-label="Difficulty">${chips('lvl', LV, lvl())}</div>
         <div class="tk"><h3>${np[1][0]}</h3><p>${np[1][3]}</p><p class="soft">${{ E: 'Easy', M: 'Medium', H: 'Hard' }[np[1][2]]}, ${PAY[np[1][2]]} dots</p>
-        ${S.lc.done ? `<p role="status"><b>Solved.</b> The pattern was ${np[0].name.toLowerCase()}. ${np[0].move}</p>${howWas()}<div class="row"><button class="btn" data-a="otherprob">Another one</button></div>`
-          : `${S.lc.peek ? `<p><b>${np[0].name}.</b> ${np[0].move}</p>` : ''}<div class="row">${out(np[1][1], 'Open on LeetCode', 'solid')}<button class="btn" data-a="solved">I solved it</button></div><div class="row">${S.lc.peek ? '' : '<button class="txt" data-a="peek">Which pattern?</button>'}<button class="txt" data-a="otherprob">Another one</button></div>`}</div>` : '<p>You solved every problem here.</p>'}</div>
+        ${S.lc.done ? `<p role="status"><b>Solved.</b> The pattern was ${np[0].name.toLowerCase()}. ${HINTS[np[1][1]][0]}</p>${howWas()}<div class="row"><button class="btn" data-a="otherprob">Another one</button></div>`
+          : `${S.lc.peek ? `<p><b>${np[0].name}.</b> ${HINTS[np[1][1]][0]}</p>` : ''}<div class="row">${out(np[1][1], 'Open on LeetCode', 'solid')}<button class="btn" data-a="solved">I solved it</button></div><div class="row">${S.lc.peek ? '' : '<button class="txt" data-a="peek">Which pattern?</button>'}<button class="txt" data-a="otherprob">Another one</button></div>`}</div>` : '<p>You solved every problem here.</p>'}</div>
       <div><h2 id="tn" tabindex="-1">Hot note</h2><div class="row" role="group" aria-label="Note about">${chips('note', [['sys', 'System design'], ['ai', 'AI engineering']], S.prefs.note || 'sys')}</div>
         <div class="tk hot"><h3>${nt.name}</h3><p>${nt.when}</p>${n.flip || n.done ? `<p><b>Do this:</b> ${nt.move}</p><p><b>Not this:</b> ${nt.trap}</p><div class="row">${n.done ? '<b role="status">Saved. New note tomorrow.</b>' : '<button class="solid" data-a="gotnote" data-v="2">Got it</button><button class="btn" data-a="gotnote" data-v="1">Still shaky</button>'}${VIDEO[nt.id] || TAKES[nt.id] ? yt(VIDEO[nt.id] || TAKES[nt.id][0], 'Watch a video', 'txt') : ''}</div>`
           : '<p class="soft">What would you do? Say it out loud, then flip.</p><div class="row"><button class="solid" data-a="flip">Flip the note</button></div>'}</div></div></section>
@@ -702,7 +702,7 @@ function recall() {
   const q = due(); if (!q.length) return '';
   const [slug, x] = q[0], t = T[x.id], p = t.probs.find(p => p[1] === slug);
   return `<section class="in plain" id="rc"><div class="bar"><h2>Still remember this one?</h2><span class="soft">${q.length === 1 ? 'Last one today' : q.length + ' to check'}</span></div>
-    <div class="tk"><h3>${p[0]}</h3><p>${p[3]}</p>${flipped === slug ? `<p role="status"><b>${t.name}.</b> ${t.move}</p><div class="row"><button class="solid" data-a="recalled" data-v="1">I had it</button><button class="btn" data-a="recalled" data-v="0">I forgot</button>${out(slug, 'Open on LeetCode', 'txt')}</div>`
+    <div class="tk"><h3>${p[0]}</h3><p>${p[3]}</p>${flipped === slug ? `<p role="status"><b>${t.name}.</b> ${HINTS[slug][0]}</p><div class="row"><button class="solid" data-a="recalled" data-v="1">I had it</button><button class="btn" data-a="recalled" data-v="0">I forgot</button>${out(slug, 'Open on LeetCode', 'txt')}</div>`
     : `<p class="soft">You solved it before. Say the pattern and your first step out loud. No code.</p><div class="row"><button class="solid" data-a="fliprc" data-v="${slug}">Check myself</button></div>`}</div></section>`;
 }
 const HOW = [['easy', 'Easy'], ['hint', 'Needed a hint'], ['saw', 'Saw the solution']];

@@ -65,7 +65,7 @@ She asks four questions out loud. Pick what you would say, and she tells you if 
 
 | | |
 |---|---|
-| **LeetCode** | 91 problems in 18 patterns, each linked to LeetCode |
+| **LeetCode** | 91 problems in 18 patterns, each with its own hints and a link to LeetCode |
 | **System design** | 18 short notes, 7 one-minute videos, 3 systems to build, 18 full design questions |
 | **AI engineering** | 12 short notes, from tokens to agents |
 | **Interviews** | 14 design questions, plus coding rounds based on the 91 problems |
