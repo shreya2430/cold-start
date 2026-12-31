@@ -1,5 +1,5 @@
 // Offline copy. New versions win when there is internet. Recordings are kept once you have played them.
-const BOX = 'cold-start-1', CORE = ["./", "index.html", "data.js", "videos.js", "leetcode.js", "play.js", "mock.js", "voice.js", "reels.js", "build.js", "words.js", "app.js", "pwa.js", "logo.svg", "manifest.webmanifest", "icons/192.png"];
+const BOX = 'cold-start-1', CORE = ["./", "index.html", "data.js", "videos.js", "leetcode.js", "play.js", "mock.js", "answers.js", "voice.js", "reels.js", "build.js", "words.js", "app.js", "pwa.js", "logo.svg", "manifest.webmanifest", "icons/192.png"];
 self.addEventListener('install', e => e.waitUntil(caches.open(BOX).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('cold-start-') && x !== BOX).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

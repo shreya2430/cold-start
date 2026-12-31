@@ -7,7 +7,7 @@ A few minutes a day to get back into interview prep: LeetCode, system design and
 - **One word a day.** Five letters, six tries, always about computer science or AI.
 - **One problem, one note.** 91 LeetCode problems grouped by pattern, plus short notes.
 - **One-minute videos** on system design, then boards where you build the system yourself.
-- **Practice interviews** that ask out loud and check your answer.
+- **Practice interviews.** Four questions out loud, and every answer is judged on the spot. Or copy a full-length interviewer into any AI chatbot.
 - **Dots.** Everything you finish uncovers a hidden picture.
 
 It works offline, installs like an app, and has light and dark modes. There is no sign-up: progress stays in your browser.

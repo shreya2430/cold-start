@@ -44,13 +44,6 @@ const INTERVIEW = {
   fu: ['It booked the flight, but the hotel failed. What now?', 'The price changed between the search and the booking. What does the agent do?', 'How do you test this without buying a thousand flights?'],
   ck: [['It asks before spending money', 'Searching is safe. Paying is not.'], ['Booking runs as fixed steps in code', 'The model plans, but code handles the payment.'], ['A way to undo, or a clear stop', 'Cancel the flight, or ask the person.'], ['The same booking can never run twice', 'Each one gets its own id.'], ['Tests against pretend airlines and hotels', 'With a check on the end result, not the exact words.']] },
 };
-// Used for every coding problem, and in every round
-const COMMON = ['Here is your problem. Open it, read it, and tell me in your own words what it asks.', 'Before you write it: how long does this take, and how much memory does it use?', 'What if the input is a hundred times bigger? Does your idea still hold?', 'Which input would break your code?', 'We are out of time for this part. Move on when you are ready.', 'Thank you, that is the end. Now be honest: which of these did you say?'];
+// Shared lines: 0 to 3 are the coding round, 4 ends every round. After changing one, record again under a new file name: phones keep recordings.
+const COMMON = ['Here is your problem. Read it first. What is the first thing you do?', 'Which pattern would you try first?', 'What if the input is a hundred times bigger? Does your idea still hold?', 'Which input would break your code?', 'That is our time. Here is how you did.'];
 const CODE_CK = [['I repeated the problem and asked about odd inputs', 'Empty, one item, repeats, negative numbers.'], ['I said the simple solution first', 'It shows you understand, and gives you something to beat.'], ['I named the pattern and said why it fits', 'This is what they are really listening for.'], ['I said the time and memory cost', 'Before they had to ask.'], ['I walked through an example by hand', 'It finds most bugs.']];
-// Ten-minute versions. at: which step each follow-up belongs to
-const MINI = {
-  sys: { steps: [['Requirements', 2, 'Three features, then the one number that matters.'], ['The main design', 5, 'Name each part and why it is there.'], ['The hard part', 3, 'Fix the riskiest thing.']], at: [1, 2] },
-  code: { steps: [['Understand', 2, 'Say it back in your own words.'], ['Plan', 6, 'The simple idea, then the better one. No typing code.'], ['Test', 2, 'Walk through one example.']], at: [1, null, 2] },
-  ai: { steps: [['Requirements', 2, 'Who uses it, and what a wrong answer costs.'], ['How you will measure it', 2, 'How will you know it works?'], ['The design', 6, 'Start with one model call. Add only what you need.']], at: [2, 2] },
-};
-const FULL_AT = { sys: [3, 4, 4], code: [1, 2, 3], ai: [2, 3, 4] };
