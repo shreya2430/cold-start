@@ -2,7 +2,7 @@
  "id": "./",
  "name": "Cold start",
  "short_name": "Cold start",
- "description": "A few minutes a day to get back into interview prep.",
+ "description": "A few minutes a day to keep coding, system design and AI fresh.",
  "start_url": "./#today",
  "scope": "./",
  "display": "standalone",

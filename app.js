@@ -496,7 +496,7 @@ const welcome = () => { if (!S.prefs.hi && !S.dots && !S.word?.g?.length && !dra
 // ---------- On your phone: install, a daily reminder, and taking your progress along ----------
 const inClaude = !!window.claude?.use, installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; let installer = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; const b = $('#inst'); if (b) phone(); });
-addEventListener('appinstalled', () => { installer = null; if ($('#inst')) phone(); });
+addEventListener('appinstalled', () => { installer = null; S.prefs.noapp = 1; save(); if (dlg.open && $('.ga')) dlg.close(); $('.app')?.remove(); if ($('#inst')) phone(); });
 const stampOf = t => { const d = addDays(new Date(), 1), p = n => String(n).padStart(2, '0'); const [h, m] = t.split(':').map(Number), e = h * 60 + m + 10, day = x => `${x.getFullYear()}${p(x.getMonth() + 1)}${p(x.getDate())}`; return [`${day(d)}T${p(h)}${p(m)}00`, `${day(e >= 1440 ? addDays(d, 1) : d)}T${p((e / 60 | 0) % 24)}${p(e % 60)}00`]; };
 const here = () => inClaude ? '' : location.origin + location.pathname;
 const NOTE = 'One word, one problem, one note. A few minutes is enough.';
@@ -505,10 +505,34 @@ const ics = t => { const [a, b] = stampOf(t); return ['BEGIN:VCALENDAR', 'VERSIO
 const pack = () => 'cs1.' + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(S))));
 const unpack = s => { try { const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.trim().replace(/\s/g, '').replace(/^cs1\./, '')), c => c.charCodeAt(0)))); return o && typeof o.dots === 'number' && o.topics && typeof o.topics === 'object' && Array.isArray(o.sessions) ? o : null; } catch { return null; } };
 let incoming = null;
+// Which steps fit: apps like LinkedIn open links in their own small browser, which cannot add anything to the home screen.
+const device = () => { const u = navigator.userAgent, ios = /iPhone|iPad/.test(u) || navigator.maxTouchPoints > 1 && /Mac/.test(u), droid = /Android/.test(u);
+  return (ios || droid) && /LinkedInApp|FBAN|FBAV|Instagram|Snapchat|TikTok|musical_ly|GSA\/|; wv\)/.test(u) || ios && !/Safari\//.test(u) ? ios ? 'inios' : 'indroid' : ios ? /CriOS|FxiOS|EdgiOS/.test(u) ? 'ioschrome' : 'ios' : droid ? 'droid' : /Mac/.test(u) && /Version\/.*Safari/.test(u) ? 'mac' : 'pc'; };
+const IC = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const SHARE = IC('M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2'), PLUS = IC('M4 4h16v16H4zM12 8v8M8 12h8'), DOTS = IC('M12 5v.1M12 12v.1M12 19v.1'), DONE = IC('M5 12l5 5 9-10'), COPY = IC('M9 9h11v11H9zM5 15H4V4h11v1'), OPEN = IC('M4 5h16v14H4zM4 9h16');
+const ADD = [PLUS, 'Scroll down and tap <b>Add to Home Screen</b>', 'Can’t see it? Look under More or Edit Actions.'], LAST = [DONE, 'Tap <b>Add</b>', 'Then open it from the mountain icon.'];
+const STEPS = {
+  ios: [[SHARE, 'Tap <b>Share</b>', 'On newer iPhones, tap ••• first.'], ADD, LAST],
+  ioschrome: [[SHARE, 'Tap <b>Share</b>, next to the web address', ''], ADD, LAST],
+  droid: [[DOTS, 'Open the browser <b>menu</b>', 'In Chrome, it is at the top right.'], [PLUS, 'Tap <b>Add to Home screen</b> or <b>Install app</b>', ''], [DONE, 'Tap <b>Install</b>', 'Then open it from the mountain icon.']],
+  mac: [[OPEN, 'In the menu bar, open <b>File</b>', ''], [PLUS, 'Choose <b>Add to Dock</b>', '']],
+  pc: [[DOTS, 'Open the browser <b>menu</b>', 'This works in Chrome and Edge.'], [PLUS, 'Look for <b>Install Cold start</b>', 'In Chrome, it is under Cast, save and share.']],
+};
+STEPS.inios = [[COPY, 'Copy the link', 'You are inside another app, and it can’t install anything.'], [OPEN, 'Paste it into <b>Safari</b>', ''], [PLUS, 'Tap <b>Get the app</b> again there', '']];
+STEPS.indroid = [STEPS.inios[0], [OPEN, 'Paste it into <b>Chrome</b>', ''], STEPS.inios[2]];
+function getApp() {
+  const d = device(), inside = d.startsWith('in');
+  dlg.innerHTML = `<div class="top"><h2 id="dt">Get the app</h2><button class="txt" data-a="close">Close</button></div><div class="body ga">
+    <ol>${STEPS[d].map(([i, t, h]) => `<li>${i}<div>${t}${h ? `<small>${h}</small>` : ''}</div></li>`).join('')}</ol>
+    ${inside ? '<button class="solid" data-a="outlink">Copy the link</button>' : ''}
+    ${d.startsWith('ios') && S.dots ? '<p>Your progress here doesn’t move to the app by itself. Copy your code now, then paste it in the app under <b>Phone and reminder</b>.</p><button class="btn" data-a="outcode">Copy my code</button><textarea id="pc" aria-label="Your code" readonly hidden></textarea>' : ''}<div id="pm" role="status"></div></div>`;
+  if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+}
+const appBar = () => inClaude || installed() || S.prefs.noapp ? '' : '<div class="app"><img src="icons/192.png" alt="" width="44" height="44"><div><b>Cold start is also an app</b><small>Free, and works without internet</small></div><button class="solid" data-a="getapp">Get the app</button><button class="txt" data-a="noapp">Not now</button></div>';
 function phone() {
-  const t = S.prefs.at || '19:00', ios = /iPhone|iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent); incoming = null;
+  const t = S.prefs.at || '19:00'; incoming = null;
   dlg.innerHTML = `<div class="top"><h2 id="dt">Phone and reminder</h2><button class="txt" data-a="close">Close</button></div><div class="body">
-    <section id="inst"><h3>Put it on your phone or computer</h3>${inClaude ? '<p>This comes with the website version. It will open like an app and work without internet.</p>' : installed() ? '<p><b>Installed.</b> You are using it now.</p>' : installer ? '<p>Opens like an app and works without internet.</p><button class="solid" data-a="install">Install Cold start</button>' : ios ? '<p>In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>' : '<p>In your browser menu, choose <b>Install</b> or <b>Add to Home Screen</b>. In Safari on a Mac: File, then Add to Dock.</p>'}</section>
+    <section id="inst"><h3>Put it on your phone or computer</h3>${inClaude ? '<p>This comes with the website version. It will open like an app and work without internet.</p>' : installed() ? '<p><b>Installed.</b> You are using it now.</p>' : installer ? '<p>Opens like an app and works without internet.</p><button class="solid" data-a="install">Install Cold start</button>' : '<p>Opens like an app and works without internet.</p><button class="solid" data-a="getapp">Show me how</button>'}</section>
     <section><h3>Remind me every day</h3><p>It goes in your calendar, so it works even when the app is closed.</p><div class="row"><label for="rt">At</label><input id="rt" type="time" value="${t}" data-bind="at"></div>
       <div class="row"><a class="btn" id="gc" href="${esc(gcal(t))}" target="_blank" rel="noopener">Google Calendar</a>${inClaude ? '' : '<button class="btn" data-a="ics">Apple or Outlook</button>'}</div></section>
     <section><h3>Move my progress</h3><p>Copy a code here, then paste it on your other device.</p><div class="row"><button class="btn" data-a="outcode">Copy my code</button></div>
@@ -519,9 +543,12 @@ const phoneActs = {
   phone: () => phone(),
   sky: () => { S.prefs.sky = sky() === 'snow' ? 'sun' : 'snow'; save(); document.body.dataset.sky = sky(); $('.sky').textContent = skyWord(); weather(); },
   theme: () => { S.prefs.theme = dark() ? 'light' : 'dark'; save(); theme(); },
+  getapp: async () => { const i = installer; if (!i) return getApp(); installer = null; i.prompt(); await i.userChoice; },
+  noapp: () => { S.prefs.noapp = 1; save(); $('.app')?.remove(); },
+  outlink: async () => { const m = $('#pm'); try { await navigator.clipboard.writeText(here()); m.textContent = 'Copied. Now open your browser and paste it.'; } catch { m.textContent = here(); } },
   install: async () => { const i = installer; if (!i) return; installer = null; i.prompt(); await i.userChoice; phone(); },
   ics: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics(S.prefs.at || '19:00')], { type: 'text/calendar' })); a.download = 'cold-start.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); },
-  outcode: async () => { const m = $('#pm'); try { await navigator.clipboard.writeText(pack()); m.textContent = 'Copied. Paste it on your other device.'; } catch { $('#pc').value = pack(); $('#pc').select(); m.textContent = 'Copy the code from the box above.'; } },
+  outcode: async () => { const m = $('#pm'); try { await navigator.clipboard.writeText(pack()); m.textContent = 'Copied. Paste it on your other device.'; } catch { $('#pc').hidden = false; $('#pc').value = pack(); $('#pc').select(); m.textContent = 'Copy the code from the box above.'; } },
   incode: () => { const m = $('#pm'); incoming = unpack($('#pc').value); m.innerHTML = incoming ? `<p>That code has <b>${+incoming.dots} dots</b>. This device has <b>${S.dots}</b>, and they will be replaced.</p><button class="solid" data-a="useit">Replace with the code</button>` : 'That does not look like a full code. Copy it again.'; },
   useit: () => { if (!incoming) return; S = { ...blank(), ...incoming }; incoming = null; seen = null; save(); dlg.close(); render(1); },
 };
@@ -582,7 +609,7 @@ function today() {
   const f = seen == null ? 0 : Math.min(a.n, Math.max(0, S.dots - seen));
   const cal = [...Array(35)].map((_, i) => { const x = addDays(monday(), i - 28), c = S.days[dayKey(x)] || 0; return `<span class="${x > new Date() ? 'f' : c >= 20 ? 'd3' : c >= 10 ? 'd2' : c ? 'd1' : ''} ${dayKey(x) === k ? 't' : ''}" title="${x.toLocaleDateString('en', { day: 'numeric', month: 'short' })}: ${c} dots"><i></i></span>`; }).join('');
   const w = weekDays(), must = (tr, x) => TOPICS.filter(t => t.track === tr && t.tier === 1).map(t => `<button class="h${level(t.id)}" data-a="open" data-v="${t.id}">${t.name}${x(t)}</button>`).join('');
-  main.innerHTML = `<section class="stage snow">${PEAKS}<canvas id="fl" aria-hidden="true"></canvas><button class="sky" data-a="sky">${skyWord()}</button><div class="in play3">${goBar()}<div class="ws">${wordSide()}<p id="say" role="status">${say}</p></div><div id="word">${wordGame()}</div>
+  main.innerHTML = `<section class="stage snow">${PEAKS}<canvas id="fl" aria-hidden="true"></canvas><button class="sky" data-a="sky">${skyWord()}</button><div class="in play3">${appBar()}${goBar()}<div class="ws">${wordSide()}<p id="say" role="status">${say}</p></div><div id="word">${wordGame()}</div>
       <div class="side">${picture(a.art, a.n, f)}<p><b>Hidden picture</b><br>${a.n} of ${a.art.dots.length} dots found. Can you guess it yet? <button class="txt" data-a="intro">What’s this?</button></p><ul class="trio">${['Word', 'Problem', 'Note'].map((x, i) => `<li class="${d[i] ? 'on' : ''}"><i></i>${x}${d[i] ? '<span class="sr"> done</span>' : ''}</li>`).join('')}</ul><p>${d.every(Boolean) ? 'All three done. 5 bonus dots.' : 'Do all three for 5 bonus dots.'}</p></div></div></section>
     ${starts()}${recall()}<section class="in plain duo"><div><h2 id="tp" tabindex="-1">Today’s problem</h2>${np ? `<div class="row" role="group" aria-label="Difficulty">${chips('lvl', LV, lvl())}</div>
         <div class="tk"><h3>${np[1][0]}</h3><p>${np[1][3]}</p><p class="soft">${{ E: 'Easy', M: 'Medium', H: 'Hard' }[np[1][2]]}, ${PAY[np[1][2]]} dots</p>
